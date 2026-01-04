@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apex - Voice AI</title>
+    <style>
+        
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        #login-screen { display: flex; text-align: center; flex-direction: column; align-items: center; }
+        #chat-screen { display: none; width: 400px; height: 600px; background: white; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); flex-direction: column; overflow: hidden; }
+        .login-card { background: white; padding: 40px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .login-btn { background: #db4437; color: white; border: none; padding: 12px 24px; border-radius: 5px; cursor: pointer; font-size: 1rem; font-weight: bold; margin-top: 20px; }
+        .login-btn:hover { background: #c1351d; }
+        .header { background: #4a90e2; color: white; padding: 15px; text-align: center; font-size: 1.2rem; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        .logout-btn { background: none; border: 1px solid white; font-size: 0.8rem; padding: 5px 10px; border-radius: 15px; cursor: pointer; color: white; }
+        .chat-box { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: #fff; scroll-behavior: smooth; }
+        .message { padding: 10px 15px; border-radius: 20px; max-width: 80%; word-wrap: break-word; font-size: 0.95rem; line-height: 1.4; }
+        .user-message { align-self: flex-end; background: #007bff; color: white; border-bottom-right-radius: 2px; }
+        .ai-message { align-self: flex-start; background: #e9ecef; color: #333; border-bottom-left-radius: 2px; }
+        .input-area { padding: 15px; background: #f8f9fa; border-top: 1px solid #ddd; display: flex; gap: 10px; align-items: center; }
+        input { flex: 1; padding: 12px; border: 1px solid #ccc; border-radius: 25px; outline: none; }
+        button { border: none; cursor: pointer; transition: transform 0.1s; }
+        button:active { transform: scale(0.95); }
+        #send-btn { padding: 10px 20px; background: #28a745; color: white; border-radius: 25px; font-weight: bold; }
+        #mic-btn { width: 40px; height: 40px; border-radius: 50%; background: #ffc107; color: white; font-size: 1.2rem; display: flex; justify-content: center; align-items: center; }
+        #mic-btn.listening { background: #dc3545; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(220, 53, 69, 0); } 100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); } }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-card">
+            <h1>🤖 Apex</h1>
+            <p>Voice-Enabled AI Debate Partner</p>
+            <button class="login-btn" id="login-btn">Sign in with Google</button>
+            <p id="login-error" style="color: red; font-size: 0.9rem; margin-top: 10px;"></p>
+        </div>
+    </div>
+
+    <div id="chat-screen">
+        <div class="header">
+            <span>Apex 🎙️</span>
+            <button class="logout-btn" id="logout-btn">Logout</button>
+        </div>
+        <div id="chat-box" class="chat-box">
+            <div class="message ai-message">Hello! I'm Apex Debate Prtner. Click the mic 🎤 to speak, or type to chat! 😊</div>
+        </div>
+        <div class="input-area">
+            <button id="mic-btn" title="Speak">🎙️</button>
+            <input type="text" id="user-input" placeholder="Type or speak..." onkeypress="handleEnter(event)">
+            <button id="send-btn">Send</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAULmm0XAnt6WVO4UeGuo8ymRdgCJ1-OiI",
+            authDomain: "apex-91d30.firebaseapp.com",
+            projectId: "apex-91d30",
+            storageBucket: "apex-91d30.firebasestorage.app",
+            messagingSenderId: "716756280378",
+            appId: "1:716756280378:web:23b897d5a350ddc8754103",
+            measurementId: "G-2N30L0Y2Q1"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+
+        const loginBtn = document.getElementById('login-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+        const loginScreen = document.getElementById('login-screen');
+        const chatScreen = document.getElementById('chat-screen');
+
+        loginBtn.addEventListener('click', async () => {
+            try { await signInWithPopup(auth, provider); } 
+            catch (error) { document.getElementById('login-error').textContent = error.message; }
+        });
+
+        logoutBtn.addEventListener('click', () => signOut(auth));
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                loginScreen.style.display = 'none';
+                chatScreen.style.display = 'flex';
+            } else {
+                loginScreen.style.display = 'flex';
+                chatScreen.style.display = 'none';
+            }
+        });
+    </script>
+
+    <script>
+
+        const GEMINI_API_KEY = "AIzaSyCKzyBnBP9LvmpTrxf_P-djZffX8iaNttk"; 
+
+        
+        let CACHED_MODEL_NAME = null; // We save the working model name here
+        let voices = [];
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const micBtn = document.getElementById('mic-btn');
+        let recognition;
+
+        window.speechSynthesis.onvoiceschanged = () => { voices = window.speechSynthesis.getVoices(); };
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.lang = 'en-US';
+            recognition.onstart = () => { micBtn.classList.add('listening'); };
+            recognition.onend = () => { micBtn.classList.remove('listening'); };
+            recognition.onresult = (event) => {
+                if (event.results.length > 0 && event.results[0].length > 0) {
+                    const transcript = event.results[0][0].transcript;
+                    document.getElementById('user-input').value = transcript;
+                    setTimeout(() => document.getElementById('send-btn').click(), 100);
+                }
+            };
+            micBtn.addEventListener('click', () => {
+                window.speechSynthesis.cancel();
+                recognition.start();
+            });
+        } else {
+            micBtn.style.display = 'none';
+        }
+
+        // --- VOICE OUTPUT ---
+        function speakText(text) {
+            if (!window.speechSynthesis) return;
+            const cleanText = text.replace(/[*#]/g, '')
+                                  .replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])/g, '')
+                                  .replace(/https?:\/\/[^\s]+/g, '');
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            if (voices.length === 0) voices = window.speechSynthesis.getVoices();
+            const preferredVoice = voices.find(v => v.name.includes("Natural") && v.name.includes("English")) || 
+                                   voices.find(v => v.name.includes("Aria")) ||
+                                   voices.find(v => v.name.includes("Samantha")) || 
+                                   voices.find(v => v.name.includes("Google US English"));
+            if (preferredVoice) {
+                utterance.voice = preferredVoice;
+                utterance.pitch = preferredVoice.name.includes("Natural") ? 1.0 : 1.1;
+                utterance.rate = preferredVoice.name.includes("Natural") ? 1.1 : 1.0;
+            }
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // --- SMART AI LOGIC ---
+        async function sendToGemini(userText) {
+            const chatBox = document.getElementById('chat-box');
+            
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'message ai-message';
+            loadingDiv.textContent = "Thinking..."; 
+            chatBox.appendChild(loadingDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                window.speechSynthesis.cancel();
+
+                
+                if (!CACHED_MODEL_NAME) {
+                    console.log("Finding best model...");
+                    const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_API_KEY}`;
+                    const listResp = await fetch(listUrl);
+                    if (!listResp.ok) throw new Error("API Key Error. Check Key.");
+                    const listData = await listResp.json();
+                    
+                    
+                    let validModel = listData.models.find(m => m.name.includes("gemini-1.5") && m.supportedGenerationMethods.includes("generateContent"));
+                    if (!validModel) validModel = listData.models.find(m => m.name.includes("gemini") && m.supportedGenerationMethods.includes("generateContent"));
+                    if (!validModel) validModel = listData.models.find(m => m.supportedGenerationMethods.includes("generateContent"));
+                    
+                    if (!validModel) throw new Error("No Chat Models available.");
+                    CACHED_MODEL_NAME = validModel.name; // SAVE IT!
+                    console.log("Using Model:", CACHED_MODEL_NAME);
+                }
+
+                
+                const generateUrl = `https://generativelanguage.googleapis.com/v1beta/${CACHED_MODEL_NAME}:generateContent?key=${GEMINI_API_KEY}`;
+
+                
+                const prompt = `
+                    Act as Apex, a polite debate partner who plays devil's advocate gently.
+                    I want to discuss this topic: "${userText}"
+                    Share your thoughts softly.
+                    Keep it short (under 50 words). 
+                    End with a question.
+                `;
+
+                
+                const payload = { 
+                    contents: [{ parts: [{ text: prompt }] }],
+                    safetySettings: [
+                        { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_ONLY_HIGH" },
+                        { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_ONLY_HIGH" },
+                        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_ONLY_HIGH" },
+                        { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_ONLY_HIGH" }
+                    ]
+                };
+
+                const response = await fetch(generateUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (!data.candidates || data.candidates.length === 0) {
+                    let reason = "Safety Filter Triggered";
+                    if (data.promptFeedback) reason += ": " + data.promptFeedback.blockReason;
+                    console.error(reason, data);
+                    throw new Error("I can't discuss that specific topic nicely, but I'd love to chat about something else! 😊");
+                }
+
+                const aiText = data.candidates[0].content.parts[0].text;
+
+                loadingDiv.remove();
+                appendMessage('ai', aiText);
+                speakText(aiText);
+
+            } catch (error) {
+                loadingDiv.textContent = "⚠️ " + error.message;
+                console.error(error);
+            }
+        }
+
+        function appendMessage(sender, text) {
+            const chatBox = document.getElementById('chat-box');
+            const div = document.createElement('div');
+            div.className = `message ${sender}-message`;
+            if (sender === 'ai') {
+                let formatted = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/^\* /gm, '• ').replace(/\n/g, '<br>');
+                div.innerHTML = formatted;
+            } else {
+                div.textContent = text;
+            }
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        document.getElementById('send-btn').addEventListener('click', () => {
+            const input = document.getElementById('user-input');
+            const text = input.value.trim();
+            if (text) {
+                appendMessage('user', text);
+                input.value = '';
+                sendToGemini(text);
+            }
+        });
+
+        function handleEnter(e) {
+            if (e.key === 'Enter') document.getElementById('send-btn').click();
+        }
+    </script>
+</body>
+</html>
